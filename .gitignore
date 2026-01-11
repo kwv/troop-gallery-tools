@@ -1,0 +1,21 @@
+# Secrets
+.env
+*.local.*
+
+# Data & Scripts
+*.csv
+*.CSV
+*.tsv
+*.json
+!appsscript.json
+data/
+input_gallery.csv
+
+# MacOS
+.DS_Store
+
+# IDEs
+.vscode/
+.idea/
+node_modules/
+history_sync/

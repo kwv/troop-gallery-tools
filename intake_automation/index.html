@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #003366;
+            /* Scout Blue */
+            --secondary: #ce1126;
+            /* Scout Red */
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: var(--card);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+            transition: transform 0.3s ease;
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            color: var(--primary);
+            text-align: center;
+        }
+
+        p.subtitle {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #636e72;
+            margin-bottom: 32px;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #edeff2;
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: all 0.2s ease;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(0, 51, 102, 0.1);
+        }
+
+        button {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background: #002244;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 51, 102, 0.2);
+        }
+
+        button:disabled {
+            background: #b2bec3;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loader {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #status {
+            margin-top: 24px;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            display: none;
+            text-align: center;
+        }
+
+        #status.success {
+            background: #e1f5fe;
+            color: #01579b;
+            display: block;
+        }
+
+        #status.error {
+            background: #ffebee;
+            color: #b71c1c;
+            display: block;
+        }
+
+        .link-pill {
+            display: inline-block;
+            padding: 4px 12px;
+            background: white;
+            border: 1px solid #01579b;
+            border-radius: 20px;
+            margin-top: 10px;
+            text-decoration: none;
+            color: #01579b;
+            font-weight: 600;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .success-btn {
+            padding: 12px 18px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+            flex: 1;
+            min-width: 140px;
+            text-align: center;
+        }
+
+        .btn-gallery {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        .btn-album {
+            background: var(--primary);
+            color: white;
+            border: 2px solid var(--primary);
+        }
+
+        .success-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Album Creator</h1>
+        <p class="subtitle">Gallery Intake</p>
+
+        <!-- Phase 1: Creation -->
+        <div id="phase1">
+            <div class="form-group">
+                <label for="title">Event Name</label>
+                <input type="text" id="title" placeholder="e.g., Philmont Expedition" required>
+            </div>
+
+            <div class="form-group">
+                <label for="date">Event Date</label>
+                <input type="text" id="date" placeholder="e.g., June 12-28, 2025" required>
+            </div>
+
+            <button id="submitBtn" onclick="submitProvision()">
+                <div id="loader1" class="loader"></div>
+                <span>Step 1: Provision Album</span>
+            </button>
+        </div>
+
+        <!-- Phase 2: Linking -->
+        <div id="phase2" style="display: none;">
+            <div id="provisionSuccess" style="margin-bottom: 20px;"></div>
+
+            <div class="form-group">
+                <label for="shareUrl">Manual Share Link</label>
+                <input type="text" id="shareUrl" placeholder="https://photos.app.goo.gl/..." required>
+                <p style="font-size: 0.8rem; color: #636e72; margin-top: 8px;">
+                    1. Open the album above.<br>
+                    2. Click <b>Share</b> -> <b>Create Link</b>.<br>
+                    3. Copy and paste that link here.
+                </p>
+            </div>
+
+            <button id="linkBtn" onclick="submitLink()">
+                <div id="loader2" class="loader"></div>
+                <span>Step 2: Complete Integration</span>
+            </button>
+            <input type="hidden" id="currentId">
+        </div>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        function submitProvision() {
+            const title = document.getElementById('title').value;
+            const date = document.getElementById('date').value;
+            const btn = document.getElementById('submitBtn');
+            const loader = document.getElementById('loader1');
+            const status = document.getElementById('status');
+
+            if (!title || !date) return;
+
+            btn.disabled = true;
+            loader.style.display = 'block';
+            status.style.display = 'none';
+
+            google.script.run
+                .withSuccessHandler((res) => {
+                    btn.disabled = false;
+                    loader.style.display = 'none';
+
+                    if (res.success) {
+                        document.getElementById('phase1').style.display = 'none';
+                        document.getElementById('phase2').style.display = 'block';
+                        document.getElementById('currentId').value = res.id;
+                        document.getElementById('provisionSuccess').innerHTML = `
+                            <div style="background: #e8f5e9; padding: 15px; border-radius: 12px; font-size: 0.9rem; border: 1px solid #c8e6c9;">
+                                <b style="color: #2e7d32;">✅ Album Ready!</b><br>
+                                Friendly ID: <b>${res.id}</b><br>
+                                <a href="${res.url}" target="_blank" class="link-pill">Open Album to Create Link</a>
+                            </div>
+                        `;
+                    } else {
+                        status.style.display = 'block';
+                        status.className = 'error';
+                        status.innerText = 'Error: ' + res.error;
+                    }
+                })
+                .withFailureHandler((err) => {
+                    btn.disabled = false;
+                    loader.style.display = 'none';
+                    status.style.display = 'block';
+                    status.className = 'error';
+                    status.innerText = 'Fatal: ' + err.message;
+                })
+                .processIntake(title, date);
+        }
+
+        function submitLink() {
+            const id = document.getElementById('currentId').value;
+            const url = document.getElementById('shareUrl').value;
+            const btn = document.getElementById('linkBtn');
+            const loader = document.getElementById('loader2');
+            const status = document.getElementById('status');
+
+            if (!url) return;
+            if (!url.includes("photos.app.goo.gl")) {
+                status.style.display = 'block';
+                status.className = 'error';
+                status.innerText = 'Please provide a valid share link starting with https://photos.app.goo.gl/';
+                return;
+            }
+
+            btn.disabled = true;
+            loader.style.display = 'block';
+            status.style.display = 'none';
+
+            google.script.run
+                .withSuccessHandler((res) => {
+                    btn.disabled = false;
+                    loader.style.display = 'none';
+
+                    if (res.success) {
+                        document.getElementById('phase2').style.display = 'none';
+                        status.style.display = 'block';
+                        status.className = 'success';
+                        status.innerHTML = `
+                            <b style="font-size: 1.1rem;">🚀 Integration Complete!</b>
+                            <p>The gallery will update shortly.</p>
+                            <div class="button-group">
+                                <a href="https://gallery.example.com" target="_blank" class="success-btn btn-gallery">View Gallery</a>
+                                <button onclick="window.location.reload()" class="success-btn btn-album">Add Another</button>
+                            </div>
+                        `;
+                    } else {
+                        status.style.display = 'block';
+                        status.className = 'error';
+                        status.innerText = 'Error: ' + (res.error || "Could not find matching record.");
+                    }
+                })
+                .withFailureHandler((err) => {
+                    btn.disabled = false;
+                    loader.style.display = 'none';
+                    status.style.display = 'block';
+                    status.className = 'error';
+                    status.innerText = 'Fatal: ' + err.message;
+                })
+                .processLink(id, url);
+        }
+    </script>
+</body>
+
+</html>
