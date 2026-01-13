@@ -153,20 +153,6 @@ function generateShortId() {
   return id;
 }
 
-// ============================================================================
-// MAINTENANCE & DIAGNOSTIC FUNCTIONS
-// ============================================================================
-// All maintenance and diagnostic functions have been moved to Maintenance.local.gs
-// This includes:
-// - populateAlbumIds, populateAlbumIdsViaApi
-// - cleanupScoutLogo, batchCleanupDefaultPhotos
-// - diagnosticAlbumFilenames
-// - clearThumbnails, retrofitIds, createTriggers
-// - diagnose, testFetch
-//
-// Run those functions from Maintenance.local.gs in the Apps Script editor.
-// ============================================================================
-
 /**
  * Legacy support for web UI if still needed
  */
@@ -248,25 +234,41 @@ function createAlbum(title) {
 
 function updateSpreadsheet(title, date, link, id, albumId) {
   const sheet = getGallerySheet();
-  // Append as: Event, Date, Link, Thumbnail, ID, Album ID (hidden)
-  sheet.appendRow([title, date, link, "", id, albumId || ""]);
+  // Append as: Event, Date, Link, Shortcode, Thumbnail, Album ID
+  sheet.appendRow([title, date, link, id, "", albumId || ""]);
+  SpreadsheetApp.flush();
 }
 
 function updateLinkInSheet(id, url) {
   const sheet = getGallerySheet();
   const data = sheet.getDataRange().getValues();
-  const headers = data[0].map(h => h.toLowerCase());
-  const idCol = headers.findIndex(h => h.includes("id"));
-  const urlCol = headers.findIndex(h => h.includes("url") && !h.includes("thumbnail"));
+  const headers = data[0].map(h => h.toString().toLowerCase().trim());
+  
+  // Valid logic based on user provided headers: "shortcode" and "Album URL"
+  let idCol = headers.indexOf("shortcode"); // Exact match preference
+  if (idCol === -1) idCol = headers.findIndex(h => h.includes("shortcode"));
+  if (idCol === -1) idCol = headers.findIndex(h => h.includes("id") && !h.includes("album")); // Fallback legacy
 
-  if (idCol === -1 || urlCol === -1) return false;
+  const urlCol = headers.findIndex(h => (h.includes("url") || h.includes("link")) && !h.includes("thumbnail"));
+
+  console.log(`[DEBUG] Found Columns - ID: ${idCol}, URL: ${urlCol}. Search ID: "${id}"`);
+
+  if (idCol === -1 || urlCol === -1) {
+    console.error(`[DEBUG] Missing columns. validID: ${idCol !== -1}, validURL: ${urlCol !== -1}`);
+    return false;
+  }
+
+  const targetId = String(id).trim();
 
   for (let i = 1; i < data.length; i++) {
-    if (data[i][idCol] === id) {
+    const val = String(data[i][idCol]).trim();
+    if (val === targetId) {
       sheet.getRange(i + 1, urlCol + 1).setValue(url);
+      console.log(`[DEBUG] Updated row ${i + 1}`);
       return true;
     }
   }
+  console.warn(`[DEBUG] ID "${targetId}" not found in ${data.length} rows.`);
   return false;
 }
 
@@ -283,7 +285,7 @@ function refreshThumbnails() {
   const data = sheet.getDataRange().getValues();
   
   const headers = data[0].map(h => h.toLowerCase());
-  const linkCol = headers.findIndex(h => (h.includes("link") || h.includes("url") || h.includes("album")) && !h.includes("thumbnail") && !h.includes("id"));
+  const linkCol = headers.findIndex(h => (h.includes("link") || h.includes("url") || h.includes("album")) && !h.includes("thumbnail") && !h.includes("id") && !h.includes("shortcode"));
   const thumbCol = headers.findIndex(h => h.includes("thumbnail"));
   const albumIdCol = headers.findIndex(h => h.includes("album id") || h.includes("album_id"));
 
