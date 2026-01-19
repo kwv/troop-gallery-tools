@@ -217,7 +217,7 @@
 
             <button id="submitBtn" onclick="submitProvision()">
                 <div id="loader1" class="loader"></div>
-                <span>Step 1: Provision Album</span>
+                <span>Step 1: Create New Album</span>
             </button>
         </div>
 
@@ -237,7 +237,7 @@
 
             <button id="linkBtn" onclick="submitLink()">
                 <div id="loader2" class="loader"></div>
-                <span>Step 2: Complete Integration</span>
+                <span>Step 2: Add Shared Link to Gallery</span>
             </button>
             <input type="hidden" id="currentId">
         </div>
@@ -246,6 +246,14 @@
     </div>
 
     <script>
+        // Wrap URLs in AccountChooser to hint the correct Google account
+        function getAccountChooserUrl(targetUrl) {
+            return "https://accounts.google.com/AccountChooser?continue=" + encodeURIComponent(targetUrl);
+        }
+
+        // Store current album info for continuity across phases
+        let currentAlbum = { title: '', id: '' };
+
         function submitProvision() {
             const title = document.getElementById('title').value;
             const date = document.getElementById('date').value;
@@ -265,14 +273,15 @@
                     loader.style.display = 'none';
 
                     if (res.success) {
+                        currentAlbum = { title: title, id: res.id };
                         document.getElementById('phase1').style.display = 'none';
                         document.getElementById('phase2').style.display = 'block';
                         document.getElementById('currentId').value = res.id;
                         document.getElementById('provisionSuccess').innerHTML = `
                             <div style="background: #e8f5e9; padding: 15px; border-radius: 12px; font-size: 0.9rem; border: 1px solid #c8e6c9;">
-                                <b style="color: #2e7d32;">✅ Album Ready!</b><br>
-                                Friendly ID: <b>${res.id}</b><br>
-                                <a href="${res.url}" target="_blank" class="link-pill">Open Album to Create Link</a>
+                                <b style="color: #2e7d32;">✅ Album Created: ${title}</b><br>
+                                Tracking ID: <b>${res.id}</b><br>
+                                <a href="${getAccountChooserUrl(res.url)}" target="_blank" class="link-pill">Use pictures@troop677.org to Create Sharable Link</a>
                             </div>
                         `;
                     } else {
@@ -320,8 +329,8 @@
                         status.style.display = 'block';
                         status.className = 'success';
                         status.innerHTML = `
-                            <b style="font-size: 1.1rem;">🚀 Integration Complete!</b>
-                            <p>The gallery will update shortly.</p>
+                            <b style="font-size: 1.1rem;">🚀 "${currentAlbum.title}" Linked!</b>
+                            <p>Tracking ID: <b>${currentAlbum.id}</b><br>The gallery will update shortly.</p>
                             <div class="button-group">
                                 <a href="https://gallery.example.com" target="_blank" class="success-btn btn-gallery">View Gallery</a>
                                 <button onclick="window.location.reload()" class="success-btn btn-album">Add Another</button>

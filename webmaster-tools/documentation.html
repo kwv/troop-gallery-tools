@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gallery Intake Documentation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --primary: #003366;
+            --secondary: #ce1126;
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: var(--card);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            color: var(--primary);
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            color: var(--primary);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+
+        h3 {
+            color: var(--primary);
+            margin-top: 25px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+        }
+
+        code {
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #d63031;
+        }
+
+        .mermaid {
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .method-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .method-tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid #eee;
+            background: white;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .method-tab:hover {
+            border-color: var(--primary);
+        }
+
+        .method-tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .method-content {
+            display: none;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .method-content.active {
+            display: block;
+        }
+
+        .step {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .step-number {
+            display: inline-block;
+            background: var(--primary);
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 28px;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+
+        .tip {
+            background: #e8f5e9;
+            border: 1px solid #c8e6c9;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .tip strong {
+            color: #2e7d32;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Gallery Intake Guide</h1>
+        <p class="subtitle">How to add new photo albums to the troop gallery</p>
+
+        <h2>Overview</h2>
+        <p>The gallery intake process has two steps:</p>
+        <ol>
+            <li><strong>Create</strong> - Provision a new album and get a tracking ID</li>
+            <li><strong>Link</strong> - Generate a share link and connect it to the gallery</li>
+        </ol>
+
+        <div class="mermaid">
+            sequenceDiagram
+            participant You
+            participant System
+            participant Photos as Google Photos
+            participant Gallery
+
+            You->>System: Create album (title + date)
+            System->>Photos: Creates empty album
+            System->>Gallery: Logs entry as "PENDING"
+            System-->>You: Album URL + Tracking ID
+
+            You->>Photos: Open album, create share link
+            You->>System: Submit share link with ID
+            System->>Gallery: Updates entry with link
+            System-->>You: Success! Gallery will update.
+        </div>
+
+        <h2>Choose Your Method</h2>
+        <div class="method-tabs">
+            <div class="method-tab active" onclick="showMethod('web')">Web Interface</div>
+            <div class="method-tab" onclick="showMethod('bot')">GroupMe Bot</div>
+        </div>
+
+        <!-- Web Interface Instructions -->
+        <div id="method-web" class="method-content active">
+            <h3>Using the Web Interface</h3>
+
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>Launch the Gallery Creator</strong><br>
+                Click the "Launch Gallery Creator" button on the webmaster tools page.
+            </div>
+
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Enter Event Details</strong><br>
+                Fill in the <strong>Event Name</strong> and <strong>Event Date</strong>, then click "Provision Album".
+            </div>
+
+            <div class="step">
+                <span class="step-number">3</span>
+                <strong>Open the Album</strong><br>
+                Click the link provided to open your new album in Google Photos.
+            </div>
+
+            <div class="step">
+                <span class="step-number">4</span>
+                <strong>Create a Share Link</strong><br>
+                In Google Photos: Click <strong>Share</strong> &rarr; <strong>Create link</strong> &rarr; Copy the link.
+            </div>
+
+            <div class="step">
+                <span class="step-number">5</span>
+                <strong>Complete the Integration</strong><br>
+                Paste the share link back into the form and click "Complete Integration".
+            </div>
+
+            <div class="tip">
+                <strong>Tip:</strong> The share link should look like <code>https://photos.app.goo.gl/...</code>
+            </div>
+        </div>
+
+        <!-- Bot Instructions -->
+        <div id="method-bot" class="method-content">
+            <h3>Using the GroupMe Bot</h3>
+            <p>Run these commands directly in the GroupMe chat:</p>
+
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>Create the Album</strong><br>
+                <code>/new "Event Name" "Date"</code><br><br>
+                Example: <code>/new "Philmont Expedition" "July 12, 2025"</code><br><br>
+                The bot will reply with an album link and a tracking ID.
+            </div>
+
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Open &amp; Share</strong><br>
+                Open the album link, then click <strong>Share</strong> &rarr; <strong>Create link</strong> in Google Photos.
+            </div>
+
+            <div class="step">
+                <span class="step-number">3</span>
+                <strong>Link to Gallery</strong><br>
+                <code>/link [ID] [Share URL]</code><br><br>
+                Example: <code>/link a1b2c https://photos.app.goo.gl/XYZ...</code>
+            </div>
+
+            <h3>Other Bot Commands</h3>
+            <table>
+                <tr>
+                    <th>Command</th>
+                    <th>Description</th>
+                </tr>
+                <tr>
+                    <td><code>/ping</code></td>
+                    <td>Check if the bot is online</td>
+                </tr>
+            </table>
+        </div>
+
+        <h2>Troubleshooting</h2>
+        <table>
+            <tr>
+                <th>Issue</th>
+                <th>Solution</th>
+            </tr>
+            <tr>
+                <td>Thumbnails not showing</td>
+                <td>Thumbnails refresh automatically on Sunday nights. Check back Monday.</td>
+            </tr>
+            <tr>
+                <td>Bot not responding</td>
+                <td>Type <code>/ping</code> to check status. If no response, contact the admin.</td>
+            </tr>
+            <tr>
+                <td>"Invalid share link" error</td>
+                <td>Make sure the link starts with <code>https://photos.app.goo.gl/</code></td>
+            </tr>
+            <tr>
+                <td>Can't find tracking ID</td>
+                <td>Check the original bot message or the gallery spreadsheet.</td>
+            </tr>
+            <tr>
+                <td>Web app shows "unable to open file"</td>
+                <td>You may be signed into multiple Google accounts. The launcher will prompt you to select the correct account.</td>
+            </tr>
+        </table>
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true });
+
+        function showMethod(method) {
+            // Update tabs
+            document.querySelectorAll('.method-tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+
+            // Update content
+            document.querySelectorAll('.method-content').forEach(content => content.classList.remove('active'));
+            document.getElementById('method-' + method).classList.add('active');
+        }
+    </script>
+</body>
+
+</html>

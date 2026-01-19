@@ -33,7 +33,7 @@ function doPost(e) {
 
     const cmd = text.toLowerCase();
     if (cmd === "/ping") {
-      sendGroupMeMessage("🏓 Pong! Bot is active and reaching Google Apps Script.");
+      sendGroupMeMessage("🏓 Pong! Bot is active");
     } else if (cmd.startsWith("/new")) {
       handleNewCommand(text);
     } else if (cmd.startsWith("/link")) {
@@ -49,10 +49,14 @@ function doPost(e) {
 
 /**
  * Handle /new "Event Name" "Date"
+ * Accepts both straight quotes (") and curly/smart quotes (" ")
  */
 function handleNewCommand(text) {
   try {
-    const parts = text.match(/"([^"]+)"/g);
+    // Normalize all quote variants (curly, angled, etc.) to straight quotes
+    // Using unicode escapes to avoid encoding issues: " " „ ‟ « » ‹ › ❝ ❞ ❮ ❯ 〝 〞 ＂
+    const normalized = text.replace(/[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2039\u203a\u275d\u275e\u276e\u276f\u301d\u301e\uff02]/g, '"');
+    const parts = normalized.match(/"([^"]+)"/g);
     if (!parts || parts.length < 2) {
       sendGroupMeMessage("⚠️ Usage: /new \"Event Name\" \"Date\"");
       return;
@@ -70,7 +74,7 @@ function handleNewCommand(text) {
 
     updateSpreadsheet(title, date, "PENDING", shortId, albumId);
 
-    const message = `✅ Album Scaffolding Created!\n\nID: **${shortId}**\nEvent: ${title}\n\n1. Open: ${productUrl}\n2. Click Share -> Create Link\n3. Reply with: /link ${shortId} [link]`;
+    const message = `✅ Album Scaffolding Created!\n\nID: ${shortId}\nEvent: ${title}\n\n1. Open: ${productUrl}\n2. Click Share -> Create Link\n3. Reply with: /link ${shortId} [link]`;
     sendGroupMeMessage(message);
   } catch (e) {
     console.error("Error in handleNewCommand: " + e.toString());
@@ -140,8 +144,7 @@ function sendGroupMeMessage(text) {
 }
 
 /**
- * Generates a non-deterministic, short, and "safe" word-based ID.
- * Example: swift-eagle, bold-pine
+ * Generates a non-deterministic, short, and "safe" ID.
  */
 function generateShortId() {
   // 5-char alphanumeric, skipping homoglyphs: 0, O, 1, I, l
@@ -154,59 +157,59 @@ function generateShortId() {
 }
 
 /**
- * Legacy support for web UI if still needed
+ * Web UI entry point
  */
 function doGet() {
   return HtmlService.createTemplateFromFile('index')
-      .evaluate()
-      .setTitle(`${PropertiesService.getScriptProperties().getProperty("TROOP") || "Scout"} Gallery Album Creator`)
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    .evaluate()
+    .setTitle(`Gallery Album Creator`)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function processIntake(title, dateString) {
-    const date = normalizeDate(dateString);
-    // Maintaining compatibility for the web UI
-    const decoratedTitle = `${title} (${date})`;
-    const album = createAlbum(decoratedTitle);
-    const shortId = generateShortId();
-    updateSpreadsheet(title, date, "PENDING", shortId, album.id);
-    return { 
-      success: true, 
-      url: album.productUrl,
-      id: shortId,
-      title: title
-    };
+  const date = normalizeDate(dateString);
+  // Maintaining compatibility for the web UI
+  const decoratedTitle = `${title} (${date})`;
+  const album = createAlbum(decoratedTitle);
+  const shortId = generateShortId();
+  updateSpreadsheet(title, date, "PENDING", shortId, album.id);
+  return {
+    success: true,
+    url: album.productUrl,
+    id: shortId,
+    title: title
+  };
+}
+
+/**
+ * Normalizes date strings to "MMM d, yyyy" format.
+ * Handles common typos and standard formats.
+ */
+function normalizeDate(dateStr) {
+  if (!dateStr) return "";
+
+  // 1. Fix common typos (simple string replacement)
+  let clean = dateStr.toString()
+    .replace(/febuary/i, "February")
+    .replace(/janurary/i, "January");
+
+  // 2. Try parsing with native Date object
+  // Note: This relies on Apps Script runtime timezone.
+  const d = new Date(clean);
+
+  // 3. If valid, format standardly
+  if (!isNaN(d.getTime())) {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    // Use getMonth/getDate to avoid timezone shifts if the input was fully qualified
+    // However, "2025-02-12" reads as UTC. "Feb 12 2025" reads as local.
+    // To be safe against "previous day" bugs, we'll respect the input's intention if possible.
+    // For simple "Month Day, Year", native methods work fine.
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   }
-  
-  /**
-   * Normalizes date strings to "MMM d, yyyy" format.
-   * Handles common typos and standard formats.
-   */
-  function normalizeDate(dateStr) {
-    if (!dateStr) return "";
-    
-    // 1. Fix common typos (simple string replacement)
-    let clean = dateStr.toString()
-      .replace(/febuary/i, "February")
-      .replace(/janurary/i, "January");
-  
-    // 2. Try parsing with native Date object
-    // Note: This relies on Apps Script runtime timezone.
-    const d = new Date(clean);
-    
-    // 3. If valid, format standardly
-    if (!isNaN(d.getTime())) {
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      // Use getMonth/getDate to avoid timezone shifts if the input was fully qualified
-      // However, "2025-02-12" reads as UTC. "Feb 12 2025" reads as local.
-      // To be safe against "previous day" bugs, we'll respect the input's intention if possible.
-      // For simple "Month Day, Year", native methods work fine.
-      return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-    }
-  
-    // 4. Fallback: Return processed string with typos fixed
-    return clean;
-  }
+
+  // 4. Fallback: Return processed string with typos fixed
+  return clean;
+}
 
 /**
  * Endpoint for Web UI to submit manual share link.
@@ -243,7 +246,7 @@ function updateLinkInSheet(id, url) {
   const sheet = getGallerySheet();
   const data = sheet.getDataRange().getValues();
   const headers = data[0].map(h => h.toString().toLowerCase().trim());
-  
+
   // Valid logic based on user provided headers: "shortcode" and "Album URL"
   let idCol = headers.indexOf("shortcode"); // Exact match preference
   if (idCol === -1) idCol = headers.findIndex(h => h.includes("shortcode"));
@@ -283,7 +286,6 @@ function getGallerySheet() {
 function refreshThumbnails() {
   const sheet = getGallerySheet();
   const data = sheet.getDataRange().getValues();
-  
   const headers = data[0].map(h => h.toLowerCase());
   const linkCol = headers.findIndex(h => (h.includes("link") || h.includes("url") || h.includes("album")) && !h.includes("thumbnail") && !h.includes("id") && !h.includes("shortcode"));
   const thumbCol = headers.findIndex(h => h.includes("thumbnail"));
@@ -314,8 +316,8 @@ function refreshThumbnails() {
           // Try to extract from link via redirect/scraping
           albumId = discoverAlbumIdFromLink(link);
           if (albumId) {
-             discoveredAlbumId = albumId;
-             console.log(`  -> Discovered Album ID: ${albumId}`);
+            discoveredAlbumId = albumId;
+            console.log(`  -> Discovered Album ID: ${albumId}`);
           }
         }
 
@@ -350,54 +352,59 @@ function refreshThumbnails() {
  */
 function discoverAlbumIdFromLink(shareLink) {
   try {
-    const response = UrlFetchApp.fetch(shareLink, { 
+    const response = UrlFetchApp.fetch(shareLink, {
       muteHttpExceptions: true,
       followRedirects: true,
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36' }
     });
-    
-    const finalUrl = response.getUrl();
+
+    const html = response.getContentText();
+
+    // Extract final URL from og:url meta tag (since HTTPResponse.getUrl() doesn't exist)
+    const ogUrlMatch = html.match(/<meta property="og:url" content="([^"]+)"/);
+    const finalUrl = ogUrlMatch ? ogUrlMatch[1] : shareLink;
+
     console.log(`   Original: ${shareLink}`);
     console.log(`   Redirected to: ${finalUrl}`);
-    
+
     // Try multiple patterns to extract the share token/album ID
-    
+
     // Pattern 1: /share/AF1Qip... (most common for shared albums)
     let match = finalUrl.match(/\/share\/([A-Za-z0-9_-]+)/);
     if (match && match[1]) {
       console.log(`   Found via /share/ pattern: ${match[1]}`);
       return match[1];
     }
-    
+
     // Pattern 2: ?key=... (alternative share format)
     match = finalUrl.match(/[?&]key=([A-Za-z0-9_-]+)/);
     if (match && match[1]) {
       console.log(`   Found via ?key= pattern: ${match[1]}`);
       return match[1];
     }
-    
+
     // Pattern 3: Extract from the HTML content itself
-    const html = response.getContentText();
-    
+    // (html already fetched above for og:url extraction)
+
     // Look for data-album-id or similar attributes
     match = html.match(/data-album-id=["']([A-Za-z0-9_-]+)["']/);
     if (match && match[1]) {
       console.log(`   Found via data-album-id: ${match[1]}`);
       return match[1];
     }
-    
+
     // Look for album ID in JSON data embedded in the page
     match = html.match(/"([A-Z0-9]{20,})"/);  // Long alphanumeric IDs
     if (match && match[1] && match[1].length >= 20) {
       console.log(`   Found via JSON pattern: ${match[1]}`);
       return match[1];
     }
-    
+
     console.log(`   ⚠️ No Album ID pattern matched`);
     return null;
-  } catch (e) { 
+  } catch (e) {
     console.log(`   ⚠️ Error: ${e.toString()}`);
-    return null; 
+    return null;
   }
 }
 
@@ -413,9 +420,9 @@ function fetchThumbnailViaApi(albumId) {
       headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
       muteHttpExceptions: true
     };
-    
+
     let response = UrlFetchApp.fetch(url, options);
-    
+
     // 2. Fallback to SharedAlbum get if standard fails
     if (response.getResponseCode() !== 200) {
       url = `${PHOTOS_API_BASE}/sharedAlbums/${albumId}`;
@@ -440,17 +447,20 @@ function fetchThumbnailViaApi(albumId) {
  */
 function fetchThumbnailUrl(shareLink) {
   try {
-    const response = UrlFetchApp.fetch(shareLink, { 
+    const response = UrlFetchApp.fetch(shareLink, {
       muteHttpExceptions: true,
       followRedirects: true,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
       }
     });
-    
+
     if (response.getResponseCode() !== 200) return null;
-    const finalUrl = response.getUrl();
     const html = response.getContentText();
+
+    // Extract final URL from og:url meta tag (since HTTPResponse.getUrl() doesn't exist)
+    const ogUrlMatch = html.match(/<meta property="og:url" content="([^"]+)"/);
+    const finalUrl = ogUrlMatch ? ogUrlMatch[1] : shareLink;
 
     // A. ALBUM ID REDIRECT (Best)
     const albumIdMatch = finalUrl.match(/\/share\/([A-Za-z0-9_-]+)/);

@@ -175,6 +175,20 @@
             </svg>
         `);
 
+        function expandMonth(dateStr) {
+            if (!dateStr) return dateStr;
+            const monthMap = {
+                'Jan': 'January', 'Feb': 'February', 'Mar': 'March',
+                'Apr': 'April', 'Jun': 'June', 'Jul': 'July',
+                'Aug': 'August', 'Sep': 'September', 'Oct': 'October',
+                'Nov': 'November', 'Dec': 'December'
+            };
+            // Only replace if it's a known abbreviated month (May is already full)
+            // Leaves other values like "Spring", "Summer", "Fall" untouched
+            return dateStr.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,
+                (match) => monthMap[match]);
+        }
+
         function getYear(dateStr, titleStr) {
             const dateMatch = (dateStr || "").match(/\b(19\d{2}|20\d{2})\b/);
             if (dateMatch) return dateMatch[1];
@@ -255,7 +269,7 @@
                                 <div class="card-title">${album[0].replace(/\([^)]+\)$/, '').trim()}</div>
                                 <div class="card-date">
                                     <span>📅</span>
-                                    <span>${album[1]}</span>
+                                    <span>${expandMonth(album[1])}</span>
                                 </div>
                             </div>
                         `;
