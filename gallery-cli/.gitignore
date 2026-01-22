@@ -1,1 +1,4 @@
 gallery
+.env
+*.json
+gallery.exe

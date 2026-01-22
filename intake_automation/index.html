@@ -332,8 +332,8 @@
                             <b style="font-size: 1.1rem;">🚀 "${currentAlbum.title}" Linked!</b>
                             <p>Tracking ID: <b>${currentAlbum.id}</b><br>The gallery will update shortly.</p>
                             <div class="button-group">
-                                <a href="https://gallery.example.com" target="_blank" class="success-btn btn-gallery">View Gallery</a>
-                                <button onclick="window.location.reload()" class="success-btn btn-album">Add Another</button>
+                                <a href="https://<?!= galleryUrl ?>" target="_blank" class="success-btn btn-gallery">View Gallery</a>
+                                <button onclick="resetForm()" class="success-btn btn-album">Add Another</button>
                             </div>
                         `;
                     } else {

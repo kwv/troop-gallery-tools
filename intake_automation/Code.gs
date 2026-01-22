@@ -64,15 +64,17 @@ function handleNewCommand(text) {
 
     const title = parts[0].replace(/"/g, "");
     const rawDate = parts[1].replace(/"/g, "");
-    const date = normalizeDate(rawDate);
+    const dateInfo = normalizeDate(rawDate);
     const shortId = generateShortId();
 
-    const decoratedTitle = `${title} (${date})`;
+    // Use display date for album title, or ISO start date as fallback
+    const displayDate = dateInfo.display || dateInfo.isoStart || rawDate;
+    const decoratedTitle = `${title} (${displayDate})`;
     const album = createAlbum(decoratedTitle);
     const productUrl = album.productUrl;
     const albumId = album.id;
 
-    updateSpreadsheet(title, date, "PENDING", shortId, albumId);
+    updateSpreadsheet(title, dateInfo, "PENDING", shortId, albumId);
 
     const message = `✅ Album Scaffolding Created!\n\nID: ${shortId}\nEvent: ${title}\n\n1. Open: ${productUrl}\n2. Click Share -> Create Link\n3. Reply with: /link ${shortId} [link]`;
     sendGroupMeMessage(message);
@@ -160,19 +162,22 @@ function generateShortId() {
  * Web UI entry point
  */
 function doGet() {
-  return HtmlService.createTemplateFromFile('index')
-    .evaluate()
-    .setTitle(`Gallery Album Creator`)
+  const template = HtmlService.createTemplateFromFile('index');
+  template.galleryUrl = PropertiesService.getScriptProperties().getProperty('GALLERY_URL') || 'gallery.example.org';
+  
+  return template.evaluate()
+    .setTitle('Gallery Album Creator')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function processIntake(title, dateString) {
-  const date = normalizeDate(dateString);
-  // Maintaining compatibility for the web UI
-  const decoratedTitle = `${title} (${date})`;
+  const dateInfo = normalizeDate(dateString);
+  // Use display date for album title, or ISO start date as fallback
+  const displayDate = dateInfo.display || dateInfo.isoStart || dateString;
+  const decoratedTitle = `${title} (${displayDate})`;
   const album = createAlbum(decoratedTitle);
   const shortId = generateShortId();
-  updateSpreadsheet(title, date, "PENDING", shortId, album.id);
+  updateSpreadsheet(title, dateInfo, "PENDING", shortId, album.id);
   return {
     success: true,
     url: album.productUrl,
@@ -182,33 +187,133 @@ function processIntake(title, dateString) {
 }
 
 /**
- * Normalizes date strings to "MMM d, yyyy" format.
- * Handles common typos and standard formats.
+ * Normalizes date strings to ISO 8601 format (YYYY-MM-DD) and generates friendly display names.
+ * Handles common typos, single dates, date ranges, and US numeric formats.
+ *
+ * @param {string} dateStr - Input date string (e.g., "7/3/2026", "Jan 17, 2026", "June 12-28, 2025")
+ * @returns {Object} - { display: string, isoStart: string, isoEnd: string }
  */
 function normalizeDate(dateStr) {
-  if (!dateStr) return "";
+  if (!dateStr) return { display: "", isoStart: "", isoEnd: "" };
 
-  // 1. Fix common typos (simple string replacement)
+  // 1. Fix common typos
   let clean = dateStr.toString()
     .replace(/febuary/i, "February")
     .replace(/janurary/i, "January");
 
-  // 2. Try parsing with native Date object
-  // Note: This relies on Apps Script runtime timezone.
-  const d = new Date(clean);
+  // Month name mapping (for parsing)
+  const monthNames = {
+    'january': 0, 'jan': 0, 'february': 1, 'feb': 1, 'march': 2, 'mar': 2,
+    'april': 3, 'apr': 3, 'may': 4, 'june': 5, 'jun': 5, 'july': 6, 'jul': 6,
+    'august': 7, 'aug': 7, 'september': 8, 'sep': 8, 'sept': 8,
+    'october': 9, 'oct': 9, 'november': 10, 'nov': 10, 'december': 11, 'dec': 11
+  };
 
-  // 3. If valid, format standardly
-  if (!isNaN(d.getTime())) {
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    // Use getMonth/getDate to avoid timezone shifts if the input was fully qualified
-    // However, "2025-02-12" reads as UTC. "Feb 12 2025" reads as local.
-    // To be safe against "previous day" bugs, we'll respect the input's intention if possible.
-    // For simple "Month Day, Year", native methods work fine.
-    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  // Full month names (for display output)
+  const monthFull = ['January', 'February', 'March', 'April', 'May', 'June',
+                     'July', 'August', 'September', 'October', 'November', 'December'];
+
+  // Helper to format as ISO
+  function toISO(year, month, day) {
+    return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
-  // 4. Fallback: Return processed string with typos fixed
-  return clean;
+  // Helper to format friendly display
+  function toDisplaySingle(year, month, day) {
+    return `${monthFull[month]} ${day}, ${year}`;
+  }
+
+  function toDisplaySameMonth(year, month, startDay, endDay) {
+    return `${monthFull[month]} ${startDay}-${endDay}, ${year}`;
+  }
+
+  function toDisplayCrossMonth(year, startMonth, startDay, endMonth, endDay) {
+    return `${monthFull[startMonth]} ${startDay} - ${monthFull[endMonth]} ${endDay}, ${year}`;
+  }
+
+  // 2. Try US numeric format first: M/D/YYYY or MM/DD/YYYY or M/D/YY
+  const usMatch = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (usMatch) {
+    let month = parseInt(usMatch[1]) - 1; // 0-indexed
+    const day = parseInt(usMatch[2]);
+    let year = parseInt(usMatch[3]);
+    if (year < 100) year += (year < 50 ? 2000 : 1900);
+
+    if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+      const iso = toISO(year, month, day);
+      return {
+        display: toDisplaySingle(year, month, day),
+        isoStart: iso,
+        isoEnd: iso
+      };
+    }
+  }
+
+  // 3. Try cross-month range: "July 31 - August 3, 2025"
+  const crossMonthMatch = clean.match(/(\w+)\s+(\d{1,2})\s*[-–—]\s*(\w+)\s+(\d{1,2}),?\s*(\d{4})/i);
+  if (crossMonthMatch) {
+    const startMonth = monthNames[crossMonthMatch[1].toLowerCase()];
+    const startDay = parseInt(crossMonthMatch[2]);
+    const endMonth = monthNames[crossMonthMatch[3].toLowerCase()];
+    const endDay = parseInt(crossMonthMatch[4]);
+    const year = parseInt(crossMonthMatch[5]);
+
+    if (startMonth !== undefined && endMonth !== undefined) {
+      return {
+        display: toDisplayCrossMonth(year, startMonth, startDay, endMonth, endDay),
+        isoStart: toISO(year, startMonth, startDay),
+        isoEnd: toISO(year, endMonth, endDay)
+      };
+    }
+  }
+
+  // 4. Try same-month range: "January 17-18, 2026" or "June 12-28, 2025"
+  const sameMonthMatch = clean.match(/(\w+)\s+(\d{1,2})\s*[-–—]\s*(\d{1,2}),?\s*(\d{4})/i);
+  if (sameMonthMatch) {
+    const month = monthNames[sameMonthMatch[1].toLowerCase()];
+    const startDay = parseInt(sameMonthMatch[2]);
+    const endDay = parseInt(sameMonthMatch[3]);
+    const year = parseInt(sameMonthMatch[4]);
+
+    if (month !== undefined) {
+      return {
+        display: toDisplaySameMonth(year, month, startDay, endDay),
+        isoStart: toISO(year, month, startDay),
+        isoEnd: toISO(year, month, endDay)
+      };
+    }
+  }
+
+  // 5. Try single date: "Jan 17, 2026" or "January 17, 2026"
+  const singleMatch = clean.match(/(\w+)\s+(\d{1,2}),?\s*(\d{4})/i);
+  if (singleMatch) {
+    const month = monthNames[singleMatch[1].toLowerCase()];
+    const day = parseInt(singleMatch[2]);
+    const year = parseInt(singleMatch[3]);
+
+    if (month !== undefined) {
+      const iso = toISO(year, month, day);
+      return {
+        display: toDisplaySingle(year, month, day),
+        isoStart: iso,
+        isoEnd: iso
+      };
+    }
+  }
+
+  // 6. Try native Date parsing as fallback for other formats
+  const d = new Date(clean);
+  if (!isNaN(d.getTime())) {
+    const iso = toISO(d.getFullYear(), d.getMonth(), d.getDate());
+    return {
+      display: toDisplaySingle(d.getFullYear(), d.getMonth(), d.getDate()),
+      isoStart: iso,
+      isoEnd: iso
+    };
+  }
+
+  // 7. Imprecise dates (Spring 2025, Summer 2024, TBD) - keep original, no ISO
+  return { display: clean, isoStart: "", isoEnd: "" };
 }
 
 /**
@@ -235,10 +340,29 @@ function createAlbum(title) {
   return JSON.parse(response.getContentText());
 }
 
-function updateSpreadsheet(title, date, link, id, albumId) {
+/**
+ * Updates the spreadsheet with a new album entry.
+ * Column order: Event Name | Event Date | Start Date (ISO) | End Date (ISO) | Album URL | shortcode | Thumbnail URL | Album ID
+ *
+ * @param {string} title - Event name
+ * @param {Object} dateInfo - { display, isoStart, isoEnd } from normalizeDate()
+ * @param {string} link - Album URL (or "PENDING")
+ * @param {string} id - Shortcode
+ * @param {string} albumId - Google Photos Album ID
+ */
+function updateSpreadsheet(title, dateInfo, link, id, albumId) {
   const sheet = getGallerySheet();
-  // Append as: Event, Date, Link, Shortcode, Thumbnail, Album ID
-  sheet.appendRow([title, date, link, id, "", albumId || ""]);
+  // Append as: Event Name, Event Date (display), Start Date (ISO), End Date (ISO), Album URL, shortcode, Thumbnail URL, Album ID
+  sheet.appendRow([
+    title,
+    dateInfo.display || "",
+    dateInfo.isoStart || "",
+    dateInfo.isoEnd || "",
+    link,
+    id,
+    "",
+    albumId || ""
+  ]);
   SpreadsheetApp.flush();
 }
 

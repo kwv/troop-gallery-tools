@@ -64,6 +64,8 @@ func ParseTSV(r io.Reader) ([]Album, error) {
 
 	titleCol := findColumn(colIndex, "event name", "event", "title", "name")
 	dateCol := findColumn(colIndex, "event date", "date")
+	isoStartCol := findColumn(colIndex, "start date (iso)", "iso start date", "start date iso", "start_date_iso", "iso_start")
+	isoEndCol := findColumn(colIndex, "end date (iso)", "iso end date", "end date iso", "end_date_iso", "iso_end")
 	urlCol := findColumn(colIndex, "album url", "link", "url")
 	thumbCol := findColumn(colIndex, "thumbnail", "thumbnail url")
 	shortCol := findColumn(colIndex, "shortcode", "id")
@@ -92,8 +94,31 @@ func ParseTSV(r io.Reader) ([]Album, error) {
 
 		album := Album{Title: title}
 
+		// Try ISO date columns first (more reliable), then fall back to display date
+		var isoStart, isoEnd string
+		if isoStartCol >= 0 && isoStartCol < len(record) {
+			isoStart = strings.TrimSpace(record[isoStartCol])
+		}
+		if isoEndCol >= 0 && isoEndCol < len(record) {
+			isoEnd = strings.TrimSpace(record[isoEndCol])
+		}
+
 		if dateCol >= 0 && dateCol < len(record) {
 			album.DateDisplay = strings.TrimSpace(record[dateCol])
+		}
+
+		// Prefer ISO columns if available
+		if isoStart != "" {
+			isoDate := isoStart
+			if isoEnd != "" && isoEnd != isoStart {
+				isoDate = isoStart + "/" + isoEnd
+			}
+			if dr, ok := matcher.ParseDate(isoDate); ok {
+				album.DateRange = dr
+				album.HasDate = true
+			}
+		} else if album.DateDisplay != "" {
+			// Fall back to parsing the display date
 			if dr, ok := matcher.ParseDate(album.DateDisplay); ok {
 				album.DateRange = dr
 				album.HasDate = true

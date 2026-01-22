@@ -63,6 +63,16 @@ func ParseDate(s string) (DateRange, bool) {
 		return DateRange{}, false
 	}
 
+	// Normalize dash variants (en-dash, em-dash) to regular hyphen
+	s = strings.ReplaceAll(s, "–", "-") // en-dash
+	s = strings.ReplaceAll(s, "—", "-") // em-dash
+
+	// Strip ordinal suffixes from day numbers (1st, 2nd, 3rd, 4th, etc.)
+	s = regexp.MustCompile(`(\d)(st|nd|rd|th)\b`).ReplaceAllString(s, "$1")
+
+	// Fix incomplete ranges like "February 28-, 2020" → "February 28, 2020"
+	s = regexp.MustCompile(`(\d)-,\s*(\d{4})`).ReplaceAllString(s, "$1, $2")
+
 	// 1. Try ISO format first (preferred)
 	if m := isoDateRegex.FindStringSubmatch(s); m != nil {
 		start, err := time.Parse("2006-01-02", m[1])
@@ -133,6 +143,15 @@ func ParseDate(s string) (DateRange, bool) {
 		month, _ := strconv.Atoi(m[2])
 		day, _ := strconv.Atoi(m[3])
 		t := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local)
+		return DateRange{Start: t, End: t}, true
+	}
+
+	// 7. Try month + year only: "July, 2020" or "July 2020" (use 1st of month)
+	monthYearRegex := regexp.MustCompile(`(?i)^(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec),?\s*(\d{4})$`)
+	if m := monthYearRegex.FindStringSubmatch(s); m != nil {
+		month := monthMap[strings.ToLower(m[1])]
+		year, _ := strconv.Atoi(m[2])
+		t := time.Date(year, month, 1, 0, 0, 0, 0, time.Local)
 		return DateRange{Start: t, End: t}, true
 	}
 

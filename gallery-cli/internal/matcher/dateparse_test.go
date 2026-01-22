@@ -159,3 +159,131 @@ func TestFormatHuman(t *testing.T) {
 		t.Errorf("FormatHuman() = %v, want January 17-18, 2026", got)
 	}
 }
+
+func TestParseDate_ImpreciseDates(t *testing.T) {
+	// These should NOT parse successfully - they are too imprecise
+	imprecise := []string{
+		"Spring 2025",
+		"Summer 2024",
+		"Fall 2023",
+		"Winter 2026",
+		"TBD",
+		"TBA",
+		"Ongoing",
+		"2025",         // Year only, no month/day
+		"Sometime 2025",
+	}
+
+	for _, input := range imprecise {
+		t.Run(input, func(t *testing.T) {
+			_, ok := ParseDate(input)
+			if ok {
+				t.Errorf("ParseDate(%q) ok = true, want false for imprecise date", input)
+			}
+		})
+	}
+}
+
+func TestParseDate_MissingComma(t *testing.T) {
+	// Dates without commas should still parse
+	tests := []struct {
+		input     string
+		wantStart string
+		wantEnd   string
+		wantOK    bool
+	}{
+		{"January 17-18 2025", "2025-01-17", "2025-01-18", true},
+		{"Feb 1 2026", "2026-02-01", "2026-02-01", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			dr, ok := ParseDate(tt.input)
+			if ok != tt.wantOK {
+				t.Errorf("ParseDate(%q) ok = %v, want %v", tt.input, ok, tt.wantOK)
+				return
+			}
+			if !ok {
+				return
+			}
+			if got := dr.Start.Format("2006-01-02"); got != tt.wantStart {
+				t.Errorf("ParseDate(%q) start = %v, want %v", tt.input, got, tt.wantStart)
+			}
+			if got := dr.End.Format("2006-01-02"); got != tt.wantEnd {
+				t.Errorf("ParseDate(%q) end = %v, want %v", tt.input, got, tt.wantEnd)
+			}
+		})
+	}
+}
+
+func TestParseDate_EdgeCases(t *testing.T) {
+	tests := []struct {
+		input     string
+		wantStart string
+		wantEnd   string
+		wantOK    bool
+	}{
+		// Different dash types
+		{"January 17–18, 2026", "2026-01-17", "2026-01-18", true}, // en-dash
+		{"January 17—18, 2026", "2026-01-17", "2026-01-18", true}, // em-dash
+
+		// Extra whitespace
+		{"  January 17, 2026  ", "2026-01-17", "2026-01-17", true},
+
+		// December edge case
+		{"December 31, 2025", "2025-12-31", "2025-12-31", true},
+
+		// Cross-year range (if supported)
+		// {"December 30 - January 2, 2026", "2025-12-30", "2026-01-02", true},
+
+		// Embedded ISO in longer string
+		{"Event on 2026-03-15 at venue", "2026-03-15", "2026-03-15", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			dr, ok := ParseDate(tt.input)
+			if ok != tt.wantOK {
+				t.Errorf("ParseDate(%q) ok = %v, want %v", tt.input, ok, tt.wantOK)
+				return
+			}
+			if !ok {
+				return
+			}
+			if got := dr.Start.Format("2006-01-02"); got != tt.wantStart {
+				t.Errorf("ParseDate(%q) start = %v, want %v", tt.input, got, tt.wantStart)
+			}
+			if got := dr.End.Format("2006-01-02"); got != tt.wantEnd {
+				t.Errorf("ParseDate(%q) end = %v, want %v", tt.input, got, tt.wantEnd)
+			}
+		})
+	}
+}
+
+func TestExtractYear(t *testing.T) {
+	tests := []struct {
+		input string
+		want  int
+		ok    bool
+	}{
+		{"2026-01-17", 2026, true},
+		{"January 17, 2026", 2026, true},
+		{"Spring 2025", 2025, true},
+		{"Event 2024", 2024, true},
+		{"No year here", 0, false},
+		{"TBD", 0, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, ok := ExtractYear(tt.input)
+			if ok != tt.ok {
+				t.Errorf("ExtractYear(%q) ok = %v, want %v", tt.input, ok, tt.ok)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("ExtractYear(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}

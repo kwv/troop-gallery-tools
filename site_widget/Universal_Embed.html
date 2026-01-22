@@ -189,16 +189,38 @@
                 (match) => monthMap[match]);
         }
 
-        function getYear(dateStr, titleStr) {
-            const dateMatch = (dateStr || "").match(/\b(19\d{2}|20\d{2})\b/);
+        // Column indices for new layout:
+        // 0: Event Name, 1: Event Date (display), 2: Start Date (ISO), 3: End Date (ISO),
+        // 4: Album URL, 5: shortcode, 6: Thumbnail URL, 7: Album ID
+        const COL = { NAME: 0, DISPLAY_DATE: 1, ISO_START: 2, ISO_END: 3, URL: 4, SHORTCODE: 5, THUMB: 6, ALBUM_ID: 7 };
+
+        function getYear(album) {
+            // Prefer ISO start date for year extraction
+            const isoDate = album[COL.ISO_START] || "";
+            const isoMatch = isoDate.match(/^(\d{4})-\d{2}-\d{2}$/);
+            if (isoMatch) return isoMatch[1];
+
+            // Fall back to display date or title
+            const displayDate = album[COL.DISPLAY_DATE] || "";
+            const dateMatch = displayDate.match(/\b(19\d{2}|20\d{2})\b/);
             if (dateMatch) return dateMatch[1];
-            const titleMatch = (titleStr || "").match(/\b(19\d{2}|20\d{2})\b/);
+
+            const titleMatch = (album[COL.NAME] || "").match(/\b(19\d{2}|20\d{2})\b/);
             return titleMatch ? titleMatch[1] : "Ongoing";
         }
 
-        function getSortDate(dateStr, titleStr) {
-            let cleaned = (dateStr || "").replace(/-(\d+)/, '').replace(/,/g, '').trim();
-            const yearStr = getYear(dateStr, titleStr);
+        function getSortDate(album) {
+            // Prefer ISO start date for sorting (much more reliable)
+            const isoDate = album[COL.ISO_START] || "";
+            const isoMatch = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (isoMatch) {
+                return new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2]) - 1, parseInt(isoMatch[3])).getTime();
+            }
+
+            // Fall back to parsing display date
+            const displayDate = album[COL.DISPLAY_DATE] || "";
+            let cleaned = displayDate.replace(/-(\d+)/, '').replace(/,/g, '').trim();
+            const yearStr = getYear(album);
             const year = parseInt(yearStr) || 1900;
             const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
             let monthIdx = 0;
@@ -224,7 +246,7 @@
 
                 const groups = {};
                 rawAlbums.forEach(album => {
-                    const year = getYear(album[1], album[0]);
+                    const year = getYear(album);
                     if (!groups[year]) groups[year] = [];
                     groups[year].push(album);
                 });
@@ -248,28 +270,28 @@
                     grid.className = 'grid';
 
                     groups[year].sort((a, b) => {
-                        const isMomentsA = a[0].toLowerCase().startsWith("troop moments");
-                        const isMomentsB = b[0].toLowerCase().startsWith("troop moments");
+                        const isMomentsA = a[COL.NAME].toLowerCase().startsWith("troop moments");
+                        const isMomentsB = b[COL.NAME].toLowerCase().startsWith("troop moments");
                         if (isMomentsA && !isMomentsB) return -1;
                         if (!isMomentsA && isMomentsB) return 1;
-                        return getSortDate(b[1], b[0]) - getSortDate(a[1], a[0]);
+                        return getSortDate(b) - getSortDate(a);
                     });
 
                     groups[year].forEach(album => {
                         const card = document.createElement('a');
-                        card.href = album[2];
+                        card.href = album[COL.URL];
                         card.target = "_blank";
                         card.className = 'card';
 
-                        const thumbUrl = (album[4] && album[4].length > 10) ? album[4] : PLACEHOLDER_SVG;
+                        const thumbUrl = (album[COL.THUMB] && album[COL.THUMB].length > 10) ? album[COL.THUMB] : PLACEHOLDER_SVG;
 
                         card.innerHTML = `
-                            <img class="card-image" src="${thumbUrl}" onerror="this.src='${PLACEHOLDER_SVG}'" alt="${album[0]}">
+                            <img class="card-image" src="${thumbUrl}" onerror="this.src='${PLACEHOLDER_SVG}'" alt="${album[COL.NAME]}">
                             <div class="card-info">
-                                <div class="card-title">${album[0].replace(/\([^)]+\)$/, '').trim()}</div>
+                                <div class="card-title">${album[COL.NAME].replace(/\([^)]+\)$/, '').trim()}</div>
                                 <div class="card-date">
                                     <span>📅</span>
-                                    <span>${expandMonth(album[1])}</span>
+                                    <span>${expandMonth(album[COL.DISPLAY_DATE])}</span>
                                 </div>
                             </div>
                         `;
