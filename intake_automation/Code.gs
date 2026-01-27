@@ -164,7 +164,7 @@ function generateShortId() {
 function doGet() {
   const template = HtmlService.createTemplateFromFile('index');
   template.galleryUrl = PropertiesService.getScriptProperties().getProperty('GALLERY_URL') || 'gallery.example.org';
-  
+
   return template.evaluate()
     .setTitle('Gallery Album Creator')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -211,7 +211,7 @@ function normalizeDate(dateStr) {
 
   // Full month names (for display output)
   const monthFull = ['January', 'February', 'March', 'April', 'May', 'June',
-                     'July', 'August', 'September', 'October', 'November', 'December'];
+    'July', 'August', 'September', 'October', 'November', 'December'];
 
   // Helper to format as ISO
   function toISO(year, month, day) {
@@ -537,27 +537,20 @@ function discoverAlbumIdFromLink(shareLink) {
  */
 function fetchThumbnailViaApi(albumId) {
   try {
-    // 1. Try standard Album get
-    let url = `${PHOTOS_API_BASE}/albums/${albumId}`;
+    // Note: Since March 2025, this only works for albums created by this app 
+    // or if the user has provided specific limited access.
+    const url = `${PHOTOS_API_BASE}/albums/${albumId}`;
     const options = {
       method: "GET",
       headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
       muteHttpExceptions: true
     };
 
-    let response = UrlFetchApp.fetch(url, options);
-
-    // 2. Fallback to SharedAlbum get if standard fails
-    if (response.getResponseCode() !== 200) {
-      url = `${PHOTOS_API_BASE}/sharedAlbums/${albumId}`;
-      response = UrlFetchApp.fetch(url, options);
-    }
+    const response = UrlFetchApp.fetch(url, options);
 
     if (response.getResponseCode() === 200) {
       const album = JSON.parse(response.getContentText());
       let coverUrl = album.coverPhotoBaseUrl;
-      const coverId = album.coverPhotoMediaItemId;
-
       if (coverUrl) return coverUrl + "=s400";
     }
   } catch (e) {
@@ -575,54 +568,42 @@ function fetchThumbnailUrl(shareLink) {
       muteHttpExceptions: true,
       followRedirects: true,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       }
     });
 
     if (response.getResponseCode() !== 200) return null;
     const html = response.getContentText();
 
-    // Extract final URL from og:url meta tag (since HTTPResponse.getUrl() doesn't exist)
-    const ogUrlMatch = html.match(/<meta property="og:url" content="([^"]+)"/);
-    const finalUrl = ogUrlMatch ? ogUrlMatch[1] : shareLink;
-
-    // A. ALBUM ID REDIRECT (Best)
-    const albumIdMatch = finalUrl.match(/\/share\/([A-Za-z0-9_-]+)/);
-    if (albumIdMatch && albumIdMatch[1]) {
-      const apiResult = fetchThumbnailViaApi(albumIdMatch[1]);
-      if (apiResult) return apiResult;
-    }
-
-    // B. OG:IMAGE (Reliable Cover)
-    // We prioritize this because og:image is specifically set by Google to the album cover.
+    // 1. Try OG:IMAGE (Best for Album Cover)
     const ogMatch = html.match(/<meta property="og:image" content="([^"]+)"/);
     if (ogMatch && ogMatch[1]) {
       let url = ogMatch[1];
-      // If it's a typical LH3 link, ensure we get a decent size but keep it "photo-flavored"
       if (url.includes("googleusercontent.com")) {
-        if (url.includes("=")) url = url.split('=')[0];
-        return url + "=s400";
+        return url.split('=')[0] + "=s400";
       }
-      return url; // Return as-is if it's already a complex signed URL
+      return url;
     }
 
-    // C. REGEX FALLBACK (Desperate)
-    // If OG:IMAGE failed, look for "p/" or "pw/" links that are long enough to be photos.
-    // We EXCLUDE shorter ones or common UI asset patterns.
-    const imgRegex = /https:\/\/lh3\.googleusercontent\.com\/(?:p|pw)\/([A-Za-z0-9_-]{100,})/g;
-    let match;
-    const candidates = [];
-    while ((match = imgRegex.exec(html)) !== null) {
-      candidates.push(match[0]);
+    // 2. Try to find the "featured" image URL in JSON/Script blobs
+    // Google often embeds data in [null,null,null,"https://lh3.googleusercontent.com/pw/..."]
+    // We look for lh3 or photos-ugc domains with long alphanumeric paths
+    const patterns = [
+      /https:\/\/lh3\.googleusercontent\.com\/(?:p|pw)\/([A-Za-z0-9_-]{50,})/g,
+      /https:\/\/photos-ugc\.googleusercontent\.com\/(?:p|pw)\/([A-Za-z0-9_-]{50,})/g
+    ];
+
+    for (const pattern of patterns) {
+      let match;
+      while ((match = pattern.exec(html)) !== null) {
+        let url = match[0];
+        // Skip common icons (usually short)
+        if (url.length < 80) continue;
+        return url.split('=')[0] + "=s400";
+      }
     }
 
-    if (candidates.length > 0) {
-      // Pick the first one that appears, as it's usually the main content photo
-      let best = candidates[0];
-      if (best.includes("=")) best = best.split('=')[0];
-      return best + "=s400";
-    }
-
+    console.warn(`[REFRESH] No image patterns found in HTML for ${shareLink}`);
   } catch (e) {
     console.error("fetchThumbnailUrl Error: " + e.toString());
   }
