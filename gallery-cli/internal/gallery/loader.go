@@ -179,3 +179,14 @@ func FindByTitle(albums []Album, title string) *Album {
 	}
 	return nil
 }
+
+// FindAllByTitle returns all albums with the given title.
+func FindAllByTitle(albums []Album, title string) []*Album {
+	var matches []*Album
+	for i := range albums {
+		if albums[i].Title == title {
+			matches = append(matches, &albums[i])
+		}
+	}
+	return matches
+}

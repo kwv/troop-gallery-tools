@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
 	"github.com/scout/gallery/internal/calendar"
 	"github.com/scout/gallery/internal/gallery"
 	"github.com/scout/gallery/internal/matcher"
+	"github.com/spf13/cobra"
 )
 
 var (
@@ -34,7 +34,7 @@ var skipTypes = []string{
 func init() {
 	findMissingCmd.Flags().StringVarP(&calendarPath, "calendar", "c", "", "Calendar CSV file (required)")
 	findMissingCmd.Flags().StringVarP(&galleryPath, "gallery", "g", "", "Gallery TSV file (local path)")
-	findMissingCmd.Flags().StringVar(&galleryURL, "gallery-url", "", "Gallery TSV URL (public Google Sheet export)")
+	findMissingCmd.Flags().StringVar(&galleryURL, "gallery-url", "", "Gallery TSV URL (falls back to GALLERY_SHEET_URL env)")
 	findMissingCmd.Flags().IntVar(&daysBack, "days-back", 14, "Days back from today to include")
 	findMissingCmd.Flags().IntVar(&daysForward, "days-forward", 62, "Days forward from today to include")
 	findMissingCmd.Flags().Float64VarP(&threshold, "threshold", "t", 0.8, "Fuzzy match threshold (0.0-1.0)")
@@ -54,6 +54,11 @@ var findMissingCmd = &cobra.Command{
 }
 
 func runFindMissing(cmd *cobra.Command, args []string) error {
+	// Fallback for gallery URL
+	if galleryURL == "" {
+		galleryURL = os.Getenv("GALLERY_SHEET_URL")
+	}
+
 	// Load calendar
 	events, err := calendar.LoadCSV(calendarPath)
 	if err != nil {
@@ -105,16 +110,25 @@ func runFindMissing(cmd *cobra.Command, args []string) error {
 		match, ok := matcher.MatchesAboveThreshold(event.Title, albumTitles, threshold)
 
 		if ok {
-			// Verify date matches
-			album := gallery.FindByTitle(albums, match.Title)
-			if album != nil && album.HasDate {
-				eventRange := event.DateRange()
-				if album.DateRange.Contains(eventRange.Start) || eventRange.Contains(album.DateRange.Start) {
-					matched++
-					continue
+			// Get all albums with this title
+			candidateAlbums := gallery.FindAllByTitle(albums, match.Title)
+			eventRange := event.DateRange()
+
+			hasMatch := false
+			hasUndated := false
+
+			for _, album := range candidateAlbums {
+				if album.HasDate {
+					if album.DateRange.Contains(eventRange.Start) || eventRange.Contains(album.DateRange.Start) {
+						hasMatch = true
+						break
+					}
+				} else {
+					hasUndated = true
 				}
-			} else if ok {
-				// No date to verify, trust the title match
+			}
+
+			if hasMatch || hasUndated {
 				matched++
 				continue
 			}

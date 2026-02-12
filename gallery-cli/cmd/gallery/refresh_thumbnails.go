@@ -3,12 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
 	"github.com/scout/gallery/internal/gallery"
 	"github.com/scout/gallery/internal/thumbnail"
+	"github.com/spf13/cobra"
 )
 
 var (
@@ -19,12 +20,10 @@ var (
 )
 
 func init() {
-	refreshThumbnailsCmd.Flags().StringVar(&spreadsheetID, "spreadsheet-id", "", "Google Spreadsheet ID (required)")
-	refreshThumbnailsCmd.Flags().StringVar(&credentialsFile, "credentials", "service-account.json", "Service account credentials JSON file")
+	refreshThumbnailsCmd.Flags().StringVar(&spreadsheetID, "spreadsheet-id", "", "Google Spreadsheet ID (falls back to SPREADSHEET_ID env)")
+	refreshThumbnailsCmd.Flags().StringVar(&credentialsFile, "credentials", "", "Service account credentials JSON file (falls back to GOOGLE_CREDENTIALS_FILE env)")
 	refreshThumbnailsCmd.Flags().BoolVar(&deleteOldEmpty, "delete-old-empty", true, "Delete rows for empty albums older than 6 months")
 	refreshThumbnailsCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would be updated without making changes")
-
-	refreshThumbnailsCmd.MarkFlagRequired("spreadsheet-id")
 
 	rootCmd.AddCommand(refreshThumbnailsCmd)
 }
@@ -38,6 +37,21 @@ var refreshThumbnailsCmd = &cobra.Command{
 
 func runRefreshThumbnails(cmd *cobra.Command, args []string) error {
 	ctx := context.Background()
+
+	// Fallback to environment variables
+	if spreadsheetID == "" {
+		spreadsheetID = os.Getenv("SPREADSHEET_ID")
+	}
+	if spreadsheetID == "" {
+		return fmt.Errorf("spreadsheet ID not provided. Use --spreadsheet-id flag or set SPREADSHEET_ID environment variable")
+	}
+
+	if credentialsFile == "" {
+		credentialsFile = os.Getenv("GOOGLE_CREDENTIALS_FILE")
+	}
+	if credentialsFile == "" {
+		credentialsFile = "service-account.json" // Default
+	}
 
 	fmt.Println("Authenticating with Google Sheets API...")
 	client, err := gallery.NewSheetsClient(ctx, credentialsFile, spreadsheetID)
