@@ -162,6 +162,11 @@ func runFindMissing(cmd *cobra.Command, args []string) error {
 			safeTitle := strings.ReplaceAll(me.Event.Title, "\"", "'")
 			fmt.Printf("/new \"%s\" \"%s\"\n", safeTitle, dateStr)
 		}
+
+		// Print GroupMe reminder message
+		fmt.Println("\n--- GroupMe message ---")
+		printGroupMeMessage(missingEvents, now)
+		fmt.Println("---")
 	}
 
 	return nil
@@ -186,6 +191,31 @@ func shouldSkip(event calendar.Event) string {
 	}
 
 	return ""
+}
+
+func printGroupMeMessage(events []missingEvent, now time.Time) {
+	today := now.Truncate(24 * time.Hour)
+
+	fmt.Println("We have events coming up in the next few weeks that need albums:")
+	for _, me := range events {
+		dr := me.Event.DateRange()
+		dateStr := dr.FormatHuman()
+		safeTitle := strings.ReplaceAll(me.Event.Title, "\"", "'")
+		prefix := " "
+		if dr.Start.Before(today) {
+			prefix = "*"
+		}
+		fmt.Printf("%s \"%s\" \"%s\"\n", prefix, safeTitle, dateStr)
+	}
+
+	// Use first event as the example in the footer
+	first := events[0]
+	firstDate := first.Event.DateRange().FormatHuman()
+	firstTitle := strings.ReplaceAll(first.Event.Title, "\"", "'")
+
+	fmt.Printf(`
+As a reminder - you can create these albums through the Troop 677 Webmaster Tools (https://sites.google.com/troop677.org/tools/home) or directly in this GroupMe channel via the command /new  (e.g. /new "%s" "%s")
+`, firstTitle, firstDate)
 }
 
 func writeMissingTSV(events []missingEvent) error {
