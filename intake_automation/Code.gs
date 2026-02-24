@@ -547,11 +547,15 @@ function fetchThumbnailViaApi(albumId) {
     };
 
     const response = UrlFetchApp.fetch(url, options);
+    const code = response.getResponseCode();
 
-    if (response.getResponseCode() === 200) {
+    if (code === 200) {
       const album = JSON.parse(response.getContentText());
       let coverUrl = album.coverPhotoBaseUrl;
       if (coverUrl) return coverUrl + "=s400";
+      console.log(`[API] Album found but no coverPhotoBaseUrl (album may be empty): ${albumId}`);
+    } else {
+      console.warn(`[API] Non-200 response ${code} for album ${albumId}: ${response.getContentText().substring(0, 200)}`);
     }
   } catch (e) {
     console.error("fetchThumbnailViaApi Error: " + e.toString());
